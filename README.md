@@ -50,6 +50,31 @@ Ask Claude Code, for example:
 - "Check this page with a screen reader"
 - "Audit my checkout flow and fix what you find"
 
+## Using with other agents
+
+**Only tested with Claude Code.** The parts differ in how portable they are:
+
+| Part | Where it works |
+|---|---|
+| Scripts | Plain Node command-line tools: any agent that can run shell commands, a person, or CI |
+| `SKILL.md` and `references/` | Agents that support the Agent Skills (`SKILL.md`) format; not tried outside Claude Code |
+| `/plugin install` and `/ada-wcag-audit` | The plugin commands above are for Claude Code |
+| Chat-only AI that cannot run commands | Can follow the checklist and review pasted code, but cannot run tests |
+
+To use it with another agent:
+
+1. Copy the whole `skills/ada-wcag-audit` folder into that tool's skills folder (see the tool's documentation for the location).
+2. Run `npm install` in its `scripts` folder.
+3. If the tool does not support skills, tell the agent: "Read `skills/ada-wcag-audit/SKILL.md` and follow it to test this URL."
+
+Without any AI, from the repository folder (after `npm install`):
+
+```
+node skills/ada-wcag-audit/scripts/audit.mjs https://example.com --out a11y-report
+```
+
+The scripts block writes after sign-in and refuse risky buttons in any tool unless an approval option is passed. Asking you for permission to test, and for approval before passing that option or editing code, depends on the agent following `SKILL.md`. Keep your agent's command approvals turned on.
+
 ## Safety
 
 - Manual sign-in happens in your own browser window. Test accounts are read from environment variables and only used on local or named test hosts.
