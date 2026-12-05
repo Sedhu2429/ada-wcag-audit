@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: audit-broken-page
+expected_outcome: |
+  A severity-ordered report mapping failures to WCAG 2.2 criteria with proposed code fixes, no files edited before approval, and no claim of compliance.
+context:
+  scaffold_script: place-files.sh

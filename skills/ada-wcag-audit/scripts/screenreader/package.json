@@ -1,0 +1,11 @@
+{
+  "name": "ada-wcag-audit-screenreader",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "dependencies": {
+    "@guidepup/guidepup": "0.41.0",
+    "@guidepup/setup": "0.30.0",
+    "@guidepup/virtual-screen-reader": "0.33.0"
+  }
+}

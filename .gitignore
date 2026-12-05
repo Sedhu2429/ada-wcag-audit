@@ -1,0 +1,11 @@
+node_modules/
+reports/
+.impeccable/
+a11y-report/
+a11y-run/
+a11y-replay/
+a11y-android/
+.a11y-auth/
+session.json
+*storage-state*.json
+.env

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Shop</title>
+<style>
+  body { font-family: sans-serif; margin: 16px; }
+  .muted { color: #aaa; }
+  a:focus, button:focus { outline: none; }
+  .banner { width: 900px; background: #eee; }
+  .card { height: 20px; width: 150px; overflow: hidden; }
+  .fake { cursor: pointer; display: inline-block; padding: 8px; background: #036; color: #fff; }
+  .tiny { width: 12px; height: 12px; padding: 0; margin: 0; border: 0; background: #333; }
+</style>
+</head>
+<body>
+  <div class="banner">Summer sale</div>
+  <img src="shoe.png" width="80" height="80">
+  <p class="muted">Free shipping on all orders.</p>
+  <a href="#a">Home</a>
+  <a href="#b"></a>
+  <input type="text" placeholder="Email">
+  <button><svg width="16" height="16"><circle cx="8" cy="8" r="6"/></svg></button>
+  <div><button class="tiny" aria-label="Previous"></button><button class="tiny" aria-label="Next"></button></div>
+  <div class="fake" onclick="alert('added')">Add to cart</div>
+  <div class="card">Trail runner</div>
+</body>
+</html>

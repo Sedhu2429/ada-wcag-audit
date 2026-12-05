@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+<hierarchy rotation="0">
+  <node class="android.widget.FrameLayout" package="com.example.fake" text="" content-desc="" clickable="false" bounds="[0,0][400,800]">
+    <node class="android.widget.ImageButton" resource-id="com.example.fake:id/menu" text="" content-desc="" clickable="true" bounds="[0,0][56,56]" />
+    <node class="android.widget.EditText" resource-id="com.example.fake:id/search" text="" content-desc="" clickable="true" bounds="[0,60][400,120]" />
+    <node class="android.widget.Button" text="Edit" content-desc="" clickable="true" bounds="[0,130][40,160]" />
+    <node class="android.widget.Button" text="Edit" content-desc="" clickable="true" bounds="[0,200][100,260]" />
+    <node class="android.widget.LinearLayout" text="" content-desc="" clickable="true" bounds="[0,300][400,360]">
+      <node class="android.widget.TextView" text="Profile &amp; settings" content-desc="" clickable="false" bounds="[10,310][200,350]" />
+    </node>
+    <node class="android.widget.ImageView" text="" content-desc="" clickable="false" bounds="[0,400][200,500]" />
+  </node>
+</hierarchy>

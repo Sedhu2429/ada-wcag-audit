@@ -1,0 +1,12 @@
+{
+  "name": "ada-wcag-audit",
+  "description": "Accessibility testing skills for ADA and WCAG.",
+  "owner": { "name": "Sedhu2429" },
+  "plugins": [
+    {
+      "name": "ada-wcag-audit",
+      "source": "./",
+      "description": "Accessibility testing agent for ADA and WCAG 2.2 AA."
+    }
+  ]
+}
