@@ -75,6 +75,10 @@ node skills/ada-wcag-audit/scripts/audit.mjs https://example.com --out a11y-repo
 
 The scripts block writes after sign-in and refuse risky buttons in any tool unless an approval option is passed. Asking you for permission to test, and for approval before passing that option or editing code, depends on the agent following `SKILL.md`. Keep your agent's command approvals turned on.
 
+### Cloud agents (text only)
+
+If the agent cannot download files or run commands, paste [portable/ada-wcag-audit-text.md](portable/ada-wcag-audit-text.md) into its custom skill or instructions box. It reviews pages, pasted code and screenshots; it cannot run the automated, keyboard or screen reader tests, and is instructed to mark them as not tested. It has not been tried in any particular cloud agent.
+
 ## Safety
 
 - Manual sign-in happens in your own browser window. Test accounts are read from environment variables and only used on local or named test hosts.
