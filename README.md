@@ -79,6 +79,47 @@ The scripts block writes after sign-in and refuse risky buttons in any tool unle
 
 If the agent cannot download files or run commands, paste [portable/ada-wcag-audit-text.md](portable/ada-wcag-audit-text.md) into its custom skill or instructions box. It reviews pages, pasted code and screenshots; it cannot run the automated, keyboard or screen reader tests, and is instructed to mark them as not tested. It has not been tried in any particular cloud agent.
 
+## Where it runs
+
+What you get depends mostly on what the platform can execute. Nothing here has been tried outside Claude Code.
+
+| Platform | What you get |
+|---|---|
+| Chat only | Review of pasted HTML, code or screenshots, using the [text-only version](#cloud-agents-text-only) |
+| Chat that can browse | The same, plus public pages, often as page text only |
+| Hosted agent that runs code | Automated scan and simulated screen reader, if it has Node, can install packages and a browser, and can reach the site |
+| Private agent inside your network | As above, plus internal sites its server can reach |
+
+On a server without a screen:
+
+- Manual sign-in does not work, because it opens a browser window you must see and type into. Test accounts still work only on local or named test hosts.
+- Real screen reader testing is not practical; use the simulated one.
+- Flow testing needs the background process started by `agent.mjs start` to stay alive between commands.
+- Linux may need extra browser libraries: `npx playwright-core install --with-deps chromium`.
+
+The scripts run the same checks with any model. Judging results, writing fixes and following the safety rules depend on the model, so compare its report with the raw scan output.
+
+### VPN and internal sites
+
+Not tested over a VPN. The scripts open a browser on the computer that runs them, so a site that loads there should normally be reachable.
+
+| Setup | Reaches the site? |
+|---|---|
+| System-wide VPN on the computer running the scripts | Should |
+| VPN that exists only as a browser extension | No: the scripts start a fresh browser without your extensions |
+| Cloud agent | Only if that service has its own access to your network |
+| CI pipeline | Only from a runner on the VPN, such as a self-hosted one |
+
+- There is no option to ignore certificate errors and no proxy setting, so an untrusted internal certificate or a proxy sign-in can stop pages loading.
+- Test-account sign-in works only on local hosts, or on a host named with `--test-host` whose name marks it as a test environment. Elsewhere use manual sign-in.
+- Reports can contain text from internal pages, and a cloud AI service receives what you paste or what its agent reads. Check that your organisation allows this.
+
+To check access, from the repository folder:
+
+```
+node skills/ada-wcag-audit/scripts/audit.mjs https://your-internal-site --out a11y-report
+```
+
 ## Safety
 
 - Manual sign-in happens in your own browser window. Test accounts are read from environment variables and only used on local or named test hosts.
