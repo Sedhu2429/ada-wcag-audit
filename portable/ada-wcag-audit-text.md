@@ -21,7 +21,7 @@ Every finding carries its evidence:
 |---|---|
 | Seen in page text | Visible in what browsing returned |
 | Seen in code | Visible in HTML, CSS or source the user gave you or you retrieved |
-| Seen in screenshot | Visible in an image the user gave you |
+| Seen in screenshot | Visible in an image the user gave you, or one your own tool really captured |
 | Reported by user | The user ran a manual test and told you the result |
 | Needs a person | A suspicion you cannot confirm |
 
@@ -148,6 +148,16 @@ Only calculate when you have both exact colours from code or the user. For each 
 - Do not block paste on sign-in; offer a non-puzzle alternative to CAPTCHA; give a button alternative to dragging.
 - Do not invent alt text or transcripts as fact: mark drafts for the owner to approve. Overlay widgets are not a fix.
 
+## Screenshots of issues
+
+Add a picture to each finding when a real one exists. You cannot make one from page text or HTML.
+
+1. If one of your tools returns screenshots, capture the failing element with a little of its surroundings, and attach that image to the finding.
+2. Otherwise use images the user gave you. Name the image and say where in it the problem is (for example "screenshot 2, top right, the search button").
+3. If there is none, write "Screenshot: none" and, for problems that can be seen, ask the user for one: in Chrome or Edge developer tools, right-click the element in the Elements panel and choose "Capture node screenshot"; on Windows press Win+Shift+S, on Mac Cmd+Shift+4. Ask them to draw a box around the problem if it is hard to spot.
+
+Never draw, generate or describe an imagined screenshot, and never write an image link that points to nothing. Problems with no visible sign (missing language, unannounced messages) need no picture. Before the user shares images, ask them to hide passwords, payment, personal and health data.
+
 ## Report format
 
 ```
@@ -159,7 +169,7 @@ Counts by severity and the three problems that most block users.
 
 ## Findings
 By severity. For each: problem in plain words; WCAG number, name, level, ADA (2.1 AA) or 2.2 only;
-who is affected; where; before and after code; evidence.
+who is affected; where; screenshot (attached image or its name, or "none"); before and after code; evidence.
 
 ## Needs a person
 Suspicions and the manual test that would settle each.
