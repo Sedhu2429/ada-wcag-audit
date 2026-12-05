@@ -65,7 +65,7 @@ Ask Claude Code, for example:
 |---|---|
 | Scanner, flows, guard, replay, simulated screen reader, device emulation | Self-tests pass on Windows 11 |
 | Manual sign-in handover | Checked by hand once on Windows 11 against the local test app |
-| macOS and Linux | Not yet verified; the included GitHub workflow runs the self-tests there |
+| macOS and Linux | Self-tests pass in GitHub Actions on Ubuntu and macOS (also Windows); not checked by hand |
 | Real NVDA, VoiceOver, Orca | **Not tested** |
 | Android | Checks tested on sample data only; **not tested on a device** |
 | iOS | **Never compiled or run** |
