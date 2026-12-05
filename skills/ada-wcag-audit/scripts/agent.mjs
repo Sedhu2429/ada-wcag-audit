@@ -10,6 +10,7 @@ import { Refused, Session } from './lib/session.mjs';
 const USAGE = `Start (keeps running; run it in the background):
   node agent.mjs start <url> [--out dir] [--login none|manual|auto] [--login-url path] [--test-host host]
                  [--headed] [--device "iPhone 13"] [--standard 2.2|2.1] [--writes allow] [--storage-state file]
+                 [--screenshots | --no-screenshots]   default: on, off when signed in
 Then, with the same --out:
   status | wait                       session state; wait until ready
   discover [--max 20]                 polite same-site crawl
@@ -43,6 +44,8 @@ const { values: opt, positionals } = parseArgs({
     env: { type: 'string' },
     generate: { type: 'string' },
     full: { type: 'boolean' },
+    screenshots: { type: 'boolean' },
+    'no-screenshots': { type: 'boolean' },
     label: { type: 'string' },
     engine: { type: 'string', default: 'simulated' },
     max: { type: 'string', default: '20' },
@@ -66,7 +69,8 @@ async function serve() {
   need(1);
   if (!['none', 'manual', 'auto'].includes(opt.login)) throw new Error('--login must be none, manual or auto.');
   const session = new Session({ url: args[0], out: opt.out, login: opt.login, loginUrl: opt['login-url'], testHosts: opt['test-host'], headed: opt.headed,
-    device: opt.device, standard: opt.standard, writes: opt.writes, storageState: opt['storage-state'], delay: Number(opt.delay) });
+    device: opt.device, standard: opt.standard, writes: opt.writes, storageState: opt['storage-state'], delay: Number(opt.delay),
+    screenshots: opt['no-screenshots'] ? false : opt.screenshots });
   const token = randomBytes(24).toString('hex');
   let busy = false, failure = null;
 

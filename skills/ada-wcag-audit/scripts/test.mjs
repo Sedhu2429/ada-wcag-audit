@@ -61,6 +61,21 @@ await test('scanner: dropped focus, vague link, jump menu, headings', async () =
 await test('scanner: keyboard trap', async () => assert.ok((await scanFile(fixture('trap.html'), 'trap')).has('probe-keyboard-trap')));
 await test('scanner: hidden focus', async () => assert.ok((await scanFile(fixture('obscured.html'), 'obscured')).has('probe-focus-obscured')));
 
+await test('report screenshots: outlined elements, and an off switch', async () => {
+  const out = join(tmp, 'shots');
+  assert.equal((await run('audit.mjs', broken, '--out', out)).code, 0);
+  const nodes = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8')).pages[0].findings.flatMap((f) => f.nodes.map((n) => ({ ...n, rule: f.rule })));
+  for (const rule of ['color-contrast', 'target-size', 'probe-reflow', 'probe-text-spacing']) {
+    const shot = nodes.find((n) => n.rule === rule && n.screenshot)?.screenshot;
+    assert.ok(shot, `no screenshot for ${rule}`);
+    assert.equal(readFileSync(join(out, shot)).subarray(1, 4).toString(), 'PNG');
+    assert.ok(readFileSync(join(out, 'report.md'), 'utf8').includes(`](${shot})`), 'linked in the report');
+  }
+  const off = join(tmp, 'no-shots');
+  assert.equal((await run('audit.mjs', broken, '--out', off, '--no-screenshots')).code, 0);
+  assert.ok(!existsSync(join(off, 'screenshots')));
+});
+
 await test('mobile web: device emulation', async () => {
   const out = join(tmp, 'device');
   const result = await run('audit.mjs', fixture('clean.html'), '--device', 'iPhone 13', '--out', out);
@@ -145,10 +160,26 @@ for (const mode of ['broken', 'good']) {
       assert.ok(!crawl.pages.some((p) => /private|logout/.test(p.url)), 'robots.txt and sign-out links are respected');
       session.report();
       assert.ok(!readFileSync(join(out, 'flows.json'), 'utf8').includes(TEST_PASS), 'no password in the recording');
+      assert.equal(session.shots, null, 'signed-in screens are not pictured unless asked');
     } finally { await session.close(); }
   });
 
   if (mode === 'broken') {
+    await test('screenshots of signed-in screens only on request', async () => {
+      const dir = join(tmp, 'signed-in-shots');
+      const session = new Session({ url: app.url, out: dir, login: 'auto', screenshots: true, delay: 0 });
+      try {
+        await session.open();
+        await session.click(await refOf(session, 'Settings'));
+        await session.dialog();
+        await session.scan();
+        const report = session.report();
+        const shot = report.pages.flatMap((p) => p.findings.flatMap((f) => f.nodes)).find((n) => n.screenshot)?.screenshot;
+        assert.ok(shot && existsSync(join(dir, shot)), 'screenshot saved');
+        assert.ok(readFileSync(join(dir, 'report.md'), 'utf8').includes(`](${shot})`));
+      } finally { await session.close(); }
+    });
+
     await test('CAPTCHA, payment and password rules', async () => {
       const session = new Session({ url: app.url + 'signup', out, delay: 0 });
       try {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { devices, launch, scan, settings, toUrl, UNSAFE_LINK } from './lib/checks.mjs';
 import { compare, markdown } from './lib/report.mjs';
+import { Shots } from './lib/shots.mjs';
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -17,13 +18,16 @@ const { values: opt, positionals } = parseArgs({
     device: { type: 'string' },
     baseline: { type: 'string' },
     'max-tabs': { type: 'string', default: '150' },
+    screenshots: { type: 'boolean' },
+    'no-screenshots': { type: 'boolean' },
     help: { type: 'boolean' },
   },
 });
 
 if (opt.help || positionals.length === 0) {
   console.log('Usage: node audit.mjs <url|file.html> [...] [--out dir] [--standard 2.2|2.1] [--crawl N]\n' +
-    '       [--storage-state file] [--wait-for selector] [--baseline report.json] [--max-tabs N] [--device "iPhone 13"]');
+    '       [--storage-state file] [--wait-for selector] [--baseline report.json] [--max-tabs N] [--device "iPhone 13"]\n' +
+    '       [--no-screenshots] [--screenshots (also with --storage-state)]');
   process.exit(opt.help ? 0 : 2);
 }
 if (!['2.1', '2.2'].includes(opt.standard)) fail('--standard must be 2.1 or 2.2');
@@ -36,6 +40,8 @@ function fail(message) {
 settings.standard = opt.standard;
 settings.maxTabs = Number(opt['max-tabs']);
 settings.waitFor = opt['wait-for'];
+// Signed-in screens can show personal data, so they are pictured only on request.
+if (!opt['no-screenshots'] && (opt.screenshots || !opt['storage-state'])) settings.shots = new Shots(opt.out);
 
 if (opt.device && !devices[opt.device]) fail(`Unknown device "${opt.device}". Examples: "iPhone 13", "Pixel 7".`);
 

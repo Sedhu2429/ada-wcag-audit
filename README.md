@@ -14,6 +14,7 @@ Give it a URL and it explores the site, walks user flows including sign-in, chec
 | Flow testing | Crawl, sign-in, forms, dialogs, route changes, per-step report |
 | Screen reader | Simulated reader with transcript and findings; experimental adapter for NVDA, VoiceOver, Orca |
 | Functional checks | Expectations, broken links and images, console and network errors |
+| Screenshots | Reports show failing elements outlined; off for signed-in screens unless you ask |
 | Replay | Rerun recorded flows without an agent; non-zero exit for CI |
 | Mobile | Device emulation; Android checks over adb; experimental iOS audit test |
 | Fixes | Fix patterns for HTML, React, Angular, Vue and server templates; applied only after approval |
@@ -127,7 +128,7 @@ node skills/ada-wcag-audit/scripts/audit.mjs https://your-internal-site --out a1
 - Buttons that look destructive or spend money are refused without approval.
 - It never solves or bypasses CAPTCHAs and never types real payment details.
 - Limits: side effects of GET requests, WebSocket messages and native app network traffic are not blocked.
-- Reports and recordings can contain page content from signed-in screens. Do not commit them.
+- Reports, recordings and screenshots can contain page content from signed-in screens. Do not commit them. Screenshots are off after sign-in unless you pass `--screenshots`; only password and card fields are covered in them.
 
 ## Verification status
 

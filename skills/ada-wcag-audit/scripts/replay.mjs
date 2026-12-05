@@ -14,11 +14,13 @@ const { values: opt, positionals } = parseArgs({
     baseline: { type: 'string' },
     'test-host': { type: 'string', multiple: true, default: [] },
     'storage-state': { type: 'string' },
+    screenshots: { type: 'boolean' },
+    'no-screenshots': { type: 'boolean' },
     help: { type: 'boolean' },
   },
 });
 if (opt.help || !positionals.length) {
-  console.log('Usage: node replay.mjs <flows.json> [--url other-start] [--baseline report.json] [--out dir] [--test-host host] [--storage-state file]');
+  console.log('Usage: node replay.mjs <flows.json> [--url other-start] [--baseline report.json] [--out dir] [--test-host host] [--storage-state file] [--screenshots | --no-screenshots]');
   process.exit(opt.help ? 0 : 2);
 }
 
@@ -30,7 +32,8 @@ try {
   const move = (url) => (opt.url && url.startsWith(new URL(recording.url).origin) && recording.url.startsWith('http')
     ? new URL(url.slice(new URL(recording.url).origin.length), opt.url).href : url);
   session = new Session({ url: opt.url ?? recording.url, out: opt.out, login: recording.login === 'auto' ? 'auto' : 'none', loginUrl: recording.loginUrl,
-    device: recording.device, standard: recording.standard, testHosts: opt['test-host'], storageState: opt['storage-state'], replay: true });
+    device: recording.device, standard: recording.standard, testHosts: opt['test-host'], storageState: opt['storage-state'], replay: true,
+    screenshots: opt['no-screenshots'] ? false : opt.screenshots });
   await session.open();
   const failures = [];
   const broken = new Set();

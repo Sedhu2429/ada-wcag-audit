@@ -9,6 +9,7 @@ import { checkDialog, checkLoginForm, judge, pageState } from './interaction.mjs
 import { checkLinks, expect, watch } from './functional.mjs';
 import { flowMarkdown } from './flow-report.mjs';
 import { listen, readPage } from './screenreader.mjs';
+import { Shots } from './shots.mjs';
 
 export class Refused extends Error {}
 
@@ -25,6 +26,9 @@ export class Session {
     this.message = '';
     this.lastOpener = null;
     this.screenReader = true;
+    // Signed-in screens can show personal data, so they are pictured only on request.
+    const pictures = this.options.screenshots ?? (this.options.login === 'none' && !this.options.storageState);
+    this.shots = pictures ? new Shots(this.options.out) : null;
     settings.standard = this.options.standard;
   }
 
@@ -83,6 +87,8 @@ export class Session {
     if (!(this.options.headed || this.options.login === 'manual')) throw new Refused('A hand-over needs a visible window. Start the session with --headed.');
     const guarded = this.guard.active;
     this.guard.active = false;
+    // The person may sign in or enter payment details here.
+    if (this.options.screenshots !== true) this.shots = null;
     this.state = 'waiting-for-user';
     this.message = reason;
     const banner = ({ binding, reason, label }) => {
@@ -243,6 +249,7 @@ export class Session {
     const blocked = this.guard.blocked.slice(blockedBefore);
     // A blocked request changes what the page shows, so error findings would be unreliable.
     const findings = blocked.length ? result.findings.filter((f) => !f.rule.startsWith('flow-error')) : result.findings;
+    await this.shots?.capture(this.page, findings);
     const step = this.addStep(label, { findings, blocked, announcements, checked: true });
     return { url: after.url, title: after.title, focus: after.focus?.selector ?? null, opened: result.opened, closed: result.closed,
       newErrors: result.newErrors, expandedChanged: result.expandedChanged, announcements, blocked, problems: step.problems,
@@ -318,7 +325,7 @@ export class Session {
   async scan({ full = false, label } = {}) {
     this.record({ command: 'scan', full, label });
     // A full check presses Tab and resizes; it must not send anything.
-    const checked = await checkState(this.page, { full });
+    const checked = await checkState(this.page, { full, shots: this.shots });
     const step = this.addStep(label ?? `Check ${new URL(this.page.url()).pathname}`, { ...checked, scanned: true });
     return { findings: checked.findings.map((f) => ({ impact: f.impact, status: f.status, rule: f.rule, title: f.title, sc: f.sc, count: f.count, example: f.nodes[0]?.selector })), errors: checked.errors, problems: step.problems };
   }
@@ -326,6 +333,7 @@ export class Session {
   async read({ engine = 'simulated' } = {}) {
     this.record({ command: 'read', engine });
     const result = await readPage(this.page, { engine });
+    await this.shots?.capture(this.page, result.findings);
     this.addStep(`Screen reader (${engine}) on ${new URL(this.page.url()).pathname}`, { findings: result.findings, reader: result, scanned: true });
     return { engine, note: result.note, items: result.transcript.length, complete: result.complete, transcript: result.transcript.slice(0, 200), headings: result.headings, landmarks: result.landmarks, findings: result.findings.map((f) => `[${f.impact}] ${f.title} ×${f.count}`) };
   }
@@ -333,6 +341,7 @@ export class Session {
   async login() {
     this.record({ command: 'login' });
     const findings = await checkLoginForm(this.page);
+    await this.shots?.capture(this.page, findings);
     this.addStep('Sign-in form checks', { findings, scanned: true });
     return { findings: findings.map((f) => `[${f.impact}] ${f.title}`) };
   }
@@ -340,6 +349,7 @@ export class Session {
   async dialog() {
     this.record({ command: 'dialog' });
     const findings = await checkDialog(this.page, this.lastOpener);
+    await this.shots?.capture(this.page, findings);
     this.addStep('Dialog keyboard checks', { findings, scanned: true });
     return { findings: findings.map((f) => `[${f.impact}] ${f.title}`) };
   }

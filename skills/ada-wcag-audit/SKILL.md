@@ -49,7 +49,7 @@ The scripts enforce most of these. Do not work around a refusal; take it to the 
 node <skill-dir>/scripts/audit.mjs <url-or-file> [more...] --out a11y-report
 ```
 
-Options: `--crawl N`, `--standard 2.1`, `--device "iPhone 13"`, `--storage-state f.json`, `--wait-for <selector>`, `--baseline old/report.json`. It runs axe-core plus probes for keyboard focus (including elements that throw focus away), keyboard traps, 320px reflow, text spacing, click-only elements, headings and landmarks, vague link text and dropdowns that act on change. With several pages, start from "Repeated across pages".
+Options: `--crawl N`, `--standard 2.1`, `--device "iPhone 13"`, `--storage-state f.json`, `--wait-for <selector>`, `--baseline old/report.json`, `--no-screenshots`. Reports show pictures of failing elements (outlined, saved in `screenshots/`); signed-in runs take none unless `--screenshots` is given, so ask the user first. It runs axe-core plus probes for keyboard focus (including elements that throw focus away), keyboard traps, 320px reflow, text spacing, click-only elements, headings and landmarks, vague link text and dropdowns that act on change. With several pages, start from "Repeated across pages".
 
 ## After testing
 
@@ -71,7 +71,8 @@ Per flow: Pass / Fail / Blocked / Not tested, and why.
 
 ## Findings
 By severity. For each: problem in plain words; WCAG number, name, level, ADA or 2.2 only;
-who is affected; where (flow step, URL, file:line); before/after fix; Confirmed or Needs human check.
+who is affected; where (flow step, URL, file:line); the screenshot from the scan, if there is one;
+before/after fix; Confirmed or Needs human check.
 
 ## Functional problems
 Kept apart from WCAG findings, with the expected result assumed.

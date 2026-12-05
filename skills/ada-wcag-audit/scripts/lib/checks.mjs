@@ -7,7 +7,7 @@ import { MAX_NODES } from './report.mjs';
 
 const require = createRequire(import.meta.url);
 
-export const settings = { standard: '2.2', maxTabs: 150, waitFor: undefined };
+export const settings = { standard: '2.2', maxTabs: 150, waitFor: undefined, shots: null };
 
 let chromium, devices, axeSource;
 try {
@@ -250,7 +250,7 @@ async function probeStructure(page) {
   return out;
 }
 
-async function probeReflow(page) {
+async function probeReflow(page, shots) {
   const original = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 800 });
   await page.waitForTimeout(500);
@@ -267,12 +267,15 @@ async function probeReflow(page) {
     return (outer.length ? outer : [document.body]).map((el) => window.__a11y.describe(el,
       `Extends to ${Math.round(el.getBoundingClientRect().right)}px in a ${width}px viewport.`));
   });
-  if (original) await page.setViewportSize(original);
-  return nodes.length ? [finding('probe-reflow', ['1.4.10'], 'serious', 'review',
+  const out = nodes.length ? [finding('probe-reflow', ['1.4.10'], 'serious', 'review',
     'Page scrolls horizontally at 320px width', 'Data tables, maps and similar two-dimensional content are exempt.', nodes)] : [];
+  // Pictured now, while the page is still narrow.
+  await shots?.capture(page, out);
+  if (original) await page.setViewportSize(original);
+  return out;
 }
 
-async function probeTextSpacing(page) {
+async function probeTextSpacing(page, shots) {
   const clipped = () => page.evaluate(() => [...document.body.querySelectorAll('*')].filter((el) => {
     const s = getComputedStyle(el);
     if (!window.__a11y.visible(el) || !el.innerText?.trim() || el.clientWidth <= 1) return false;
@@ -288,25 +291,29 @@ async function probeTextSpacing(page) {
     const el = document.querySelector(s);
     return el && window.__a11y.describe(el, 'Text becomes clipped when user text spacing is applied.');
   }).filter(Boolean), added);
-  await style.evaluate((el) => el.remove());
-  return nodes.length ? [finding('probe-text-spacing', ['1.4.12'], 'serious', 'review',
+  const out = nodes.length ? [finding('probe-text-spacing', ['1.4.12'], 'serious', 'review',
     'Text is clipped with increased text spacing', 'Avoid fixed heights on text containers.', nodes)] : [];
+  await shots?.capture(page, out);
+  await style.evaluate((el) => el.remove());
+  return out;
 }
 
 // Checks the page as it stands, without reloading. A full check also tabs through it and changes the
 // viewport and text spacing for a moment; a quick check leaves focus and open menus alone.
-export async function checkState(page, { full = false } = {}) {
+export async function checkState(page, { full = false, shots = null } = {}) {
   const findings = [], errors = [];
   await page.evaluate(installHelpers);
   const steps = [['axe', runAxe], ...(full ? [['keyboard', probeKeyboard]] : []), ['click-only', probeClickOnly],
     ['structure', probeStructure], ...(full ? [['reflow', probeReflow], ['text-spacing', probeTextSpacing]] : [])];
   for (const [name, step] of steps) {
     try {
-      findings.push(...(await step(page)));
+      findings.push(...(await step(page, shots)));
     } catch (e) {
       errors.push(`${name} check did not run: ${e.message.split('\n')[0]}`);
     }
   }
+  // The two layout probes take their own pictures; the page has been restored since.
+  await shots?.capture(page, findings.filter((f) => !['probe-reflow', 'probe-text-spacing'].includes(f.rule)));
   return { findings, errors };
 }
 
@@ -321,7 +328,7 @@ export async function scan(context, url) {
     result.finalUrl = page.url();
     result.title = await page.title();
     result.links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map((a) => a.href));
-    const checked = await checkState(page, { full: true });
+    const checked = await checkState(page, { full: true, shots: settings.shots });
     result.findings.push(...checked.findings);
     result.errors.push(...checked.errors);
   } catch (e) {

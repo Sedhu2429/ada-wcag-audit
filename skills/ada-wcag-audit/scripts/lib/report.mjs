@@ -48,7 +48,10 @@ export function findingLines(findings, depth = '###') {
     for (const f of list) {
       lines.push(`${depth}# [${f.impact}] ${esc(f.title)}`, '',
         `WCAG ${f.sc.join(', ') || 'n/a'} · ${scope(f)} · rule \`${f.rule}\` · ${f.count} instance(s)${f.groups ? ` in ${f.groups} group(s)` : ''}`, '', esc(f.help), '');
-      for (const n of f.nodes.slice(0, 5)) lines.push(`- \`${esc(n.selector)}\`: \`${esc(n.html.slice(0, 160))}\`${f.groups ? ` (${esc(n.detail.split('.')[0])})` : ''}`);
+      for (const n of f.nodes.slice(0, 5)) {
+        lines.push(`- \`${esc(n.selector)}\`: \`${esc(n.html.slice(0, 160))}\`${f.groups ? ` (${esc(n.detail.split('.')[0])})` : ''}`);
+        if (n.screenshot) lines.push('', `  ![Screenshot: ${f.rule}, element outlined](${n.screenshot})`, '');
+      }
       const more = (f.groups ?? f.count) - 5;
       if (more > 0) lines.push(`- …${more} more ${f.groups ? 'group(s)' : ''} (up to ${MAX_NODES} listed in report.json)`);
       lines.push('');
