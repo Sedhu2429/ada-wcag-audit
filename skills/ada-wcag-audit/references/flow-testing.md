@@ -1,5 +1,7 @@
 # Flow testing with the agent
 
+If `goto`, `click` or `scan` returns a `warning` that you are signed out, stop: what is on screen is the sign-in page. A blocked token refresh is a common cause. Run `allow` with the suggested pattern only after the user agrees, then go to the page again.
+
 ## Start a session
 Run in the background, then wait:
 

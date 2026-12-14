@@ -14,6 +14,8 @@ import { writeReport } from './report-file.mjs';
 
 export class Refused extends Error {}
 
+const SIGN_IN_PATH = /\/(log[-_]?in|sign[-_]?in|auth)(\/|$)/i;
+
 export class Session {
   constructor(options) {
     this.options = { out: 'a11y-report', login: 'none', testHosts: [], standard: '2.2', delay: 1000, ...options };
@@ -55,9 +57,11 @@ export class Session {
     this.context.on('page', (p) => { this.adopt(p); this.page = p; });
     this.guard.active = false; // Pages may need to send requests while signing in.
     await this.navigate(this.start);
+    this.signInPath = new URL(this.page.url()).pathname;
     if (this.options.login === 'manual') await this.handoff('Sign in, then click the button.', 'Start testing');
     if (this.options.login === 'auto') await this.autoLogin();
     this.guard.active = this.options.writes !== 'allow';
+    this.signedIn = this.options.login !== 'none' || !!storageState;
     this.problems.drain();
     this.state = 'ready';
   }
@@ -87,6 +91,7 @@ export class Session {
     if (this.options.replay) throw new Refused(`Replay cannot do a step that needs a person: ${reason}`);
     if (!(this.options.headed || this.options.login === 'manual')) throw new Refused('A hand-over needs a visible window. Start the session with --headed.');
     const guarded = this.guard.active;
+    const from = new URL(this.page.url()).pathname;
     this.guard.active = false;
     // The person may sign in or enter payment details here.
     if (this.options.screenshots !== true) this.shots = null;
@@ -121,9 +126,28 @@ export class Session {
     }
     await this.page.evaluate(() => document.getElementById('a11y-handoff')?.remove()).catch(() => {});
     await this.settle();
+    if (SIGN_IN_PATH.test(from) && !SIGN_IN_PATH.test(new URL(this.page.url()).pathname)) this.signedIn = true;
     this.state = 'ready';
     this.message = '';
     return { url: this.page.url() };
+  }
+
+  // Signing in can be lost without any error, often because a token refresh was blocked. Say so,
+  // so that the sign-in page is not taken for the page that was asked for.
+  async signedOut(requested) {
+    if (!this.signedIn || (requested && SIGN_IN_PATH.test(new URL(requested).pathname))) return null;
+    const { pathname } = new URL(this.page.url());
+    const password = pathname === this.signInPath && (await this.page.locator('input[type=password]:visible').count()) > 0;
+    if (!SIGN_IN_PATH.test(pathname) && !password) return null;
+    const blocked = [...new Set(this.guard.blocked.slice(this.blockedAtLoad).map((b) => `${b.method} ${b.url}`))];
+    const session = blocked.filter((b) => /auth|token|refresh|session/i.test(b));
+    const short = `Signed out: this is the sign-in page (${pathname}), not the page you asked for.`
+      + (session.length ? ` Blocked while loading: ${session.join(', ')}.` : blocked.length ? ` ${blocked.length} request(s) were blocked while loading.` : '');
+    const pattern = (b) => `^${b.slice(b.indexOf(' ') + 1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+    const advice = session.length
+      ? ` If that request only renews the sign-in, and the site owner agrees, run: flow allow '${pattern(session[0])}' and then go to the page again.`
+      : ' Sign in again, or check the blocked requests in report.json.';
+    return { short, full: short + advice };
   }
 
   async autoLogin() {
@@ -131,6 +155,7 @@ export class Session {
     if (!user || !pass) throw new Refused('Set the A11Y_USER and A11Y_PASS environment variables to a test account.');
     if (this.options.loginUrl) await this.navigate(new URL(this.options.loginUrl, this.start).href);
     const password = this.page.locator('input[type=password]:visible').first();
+    this.signInPath = new URL(this.page.url()).pathname;
     if (!(await password.count())) throw new Error('No password field found. Pass --login-url with the sign-in page.');
     if (!isTestHost(this.page.url(), this.options.testHosts)) throw new Refused(`The sign-in page is on ${new URL(this.page.url()).host}, which is not a test host.`);
     const form = this.page.locator('form:has(input[type=password])').first();
@@ -228,6 +253,7 @@ export class Session {
     const guarded = this.guard.active;
     if (approved) this.guard.active = false;
     const blockedBefore = this.guard.blocked.length;
+    this.blockedAtLoad = blockedBefore;
     let announcements = null;
     try {
       const run = async () => { await action(); await this.settle(); };
@@ -251,8 +277,9 @@ export class Session {
     // A blocked request changes what the page shows, so error findings would be unreliable.
     const findings = blocked.length ? result.findings.filter((f) => !f.rule.startsWith('flow-error')) : result.findings;
     await this.shots?.capture(this.page, findings);
-    const step = this.addStep(label, { findings, blocked, announcements, checked: true });
-    return { url: after.url, title: after.title, focus: after.focus?.selector ?? null, opened: result.opened, closed: result.closed,
+    const lost = before.url === after.url ? null : await this.signedOut();
+    const step = this.addStep(label, { findings, blocked, announcements, checked: true, ...(lost ? { errors: [lost.short] } : {}) });
+    return { ...(lost ? { warning: lost.full } : {}), url: after.url, title: after.title, focus: after.focus?.selector ?? null, opened: result.opened, closed: result.closed,
       newErrors: result.newErrors, expandedChanged: result.expandedChanged, announcements, blocked, problems: step.problems,
       findings: findings.map((f) => `[${f.impact}] ${f.title}`) };
   }
@@ -318,17 +345,23 @@ export class Session {
     if (u.protocol !== 'file:' && UNSAFE_LINK.test(u.pathname + u.search) && !approved) throw new Refused(`${target} may change state or is a download. Repeat with --approved if the user agrees.`);
     if (approved) this.origins.add(u.origin);
     this.record({ command: 'goto', url: target, approved });
+    this.blockedAtLoad = this.guard.blocked.length;
     const status = await this.navigate(target);
-    const step = this.addStep(`Go to ${u.pathname}`, status >= 400 ? { errors: [`HTTP ${status}`] } : {});
-    return { url: this.page.url(), status, title: await this.page.title(), problems: step.problems };
+    const lost = await this.signedOut(target);
+    const errors = [...(status >= 400 ? [`HTTP ${status}`] : []), ...(lost ? [lost.short] : [])];
+    const step = this.addStep(`Go to ${u.pathname}`, errors.length ? { errors } : {});
+    return { ...(lost ? { warning: lost.full } : {}), url: this.page.url(), status, title: await this.page.title(), problems: step.problems };
   }
 
   async scan({ full = false, label } = {}) {
     this.record({ command: 'scan', full, label });
     // A full check presses Tab and resizes; it must not send anything.
     const checked = await checkState(this.page, { full, shots: this.shots });
-    const step = this.addStep(label ?? `Check ${new URL(this.page.url()).pathname}`, { ...checked, scanned: true });
-    return { findings: checked.findings.map((f) => ({ impact: f.impact, status: f.status, rule: f.rule, title: f.title, sc: f.sc, count: f.count, example: f.nodes[0]?.selector })), errors: checked.errors, problems: step.problems };
+    const lost = await this.signedOut();
+    const name = label ?? `Check ${new URL(this.page.url()).pathname}`;
+    const step = this.addStep(lost ? `${name} (signed out: sign-in page)` : name,
+      { ...checked, errors: lost ? [lost.short, ...checked.errors] : checked.errors, scanned: true });
+    return { ...(lost ? { warning: lost.full } : {}), findings: checked.findings.map((f) => ({ impact: f.impact, status: f.status, rule: f.rule, title: f.title, sc: f.sc, count: f.count, example: f.nodes[0]?.selector })), errors: checked.errors, problems: step.problems };
   }
 
   async read({ engine = 'simulated' } = {}) {

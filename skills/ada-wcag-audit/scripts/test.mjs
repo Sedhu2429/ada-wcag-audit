@@ -171,6 +171,35 @@ await test('fix: suggestions from a stand-in API are written safely', async () =
   }
 });
 
+await test('signed out by a blocked token refresh: warned, then fixed by allowing it', async () => {
+  const server = createServer((req, res) => {
+    const html = (body) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(`<!DOCTYPE html><html lang="en"><title>t</title><main>${body}</main></html>`); };
+    if (req.url === '/api/auth/refresh') { res.writeHead(200); return res.end('ok'); }
+    if (req.url === '/session') { res.writeHead(303, { location: '/app' }); return res.end(); }
+    if (req.url === '/login') return html('<h1>Sign in</h1><form method="post" action="/session"><label>Email <input name="e"></label><label>Password <input type="password" name="p"></label><button>Sign in</button></form>');
+    return html('<h1>App</h1><script>fetch("/api/auth/refresh", { method: "POST" }).catch(() => location.replace("/login"));</script>');
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  const session = new Session({ url: `${url}/login`, out: join(tmp, 'signed-out'), login: 'auto', delay: 0 });
+  try {
+    await session.open();
+    const lost = await session.goto(`${url}/app`);
+    assert.match(lost.warning ?? '', /Signed out[\s\S]*POST .*\/api\/auth\/refresh[\s\S]*flow allow/);
+    const scanned = await session.scan({ label: 'App' });
+    assert.ok(scanned.warning, 'scan warns too');
+    assert.ok(session.flows[0].steps.at(-1).label.includes('signed out'));
+    session.guard.allow(/flow allow '([^']+)'/.exec(lost.warning)[1]);
+    const back = await session.goto(`${url}/app`);
+    assert.equal(back.warning, undefined);
+    assert.equal(new URL(back.url).pathname, '/app');
+  } finally {
+    await session.close();
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 await test('mobile web: device emulation', async () => {
   const out = join(tmp, 'device');
   const result = await run('audit.mjs', fixture('clean.html'), '--device', 'iPhone 13', '--out', out);
