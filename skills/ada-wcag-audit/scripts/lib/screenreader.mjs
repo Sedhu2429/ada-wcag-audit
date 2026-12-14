@@ -6,7 +6,10 @@ import { finding, installHelpers } from './checks.mjs';
 import { esc } from './report.mjs';
 
 const MODULES = new URL('../screenreader/node_modules/', import.meta.url);
-const BUNDLE = new URL('@guidepup/virtual-screen-reader/lib/esm/index.browser.js', MODULES);
+// Installed in scripts/screenreader (skill), or in a parent node_modules (command line install).
+const FILE = '@guidepup/virtual-screen-reader/lib/esm/index.browser.js';
+const PLACES = [MODULES, ...[1, 2, 3, 4, 5].map((up) => new URL(`${'../'.repeat(up)}node_modules/`, import.meta.url))];
+const BUNDLE = new URL(FILE, PLACES.find((dir) => existsSync(fileURLToPath(new URL(FILE, dir)))) ?? MODULES);
 export const REAL_ENGINES = ['nvda', 'voiceover', 'orca'];
 
 const NOTES = {

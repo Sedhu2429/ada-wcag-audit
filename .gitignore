@@ -9,3 +9,4 @@ a11y-android/
 session.json
 *storage-state*.json
 .env
+dist/

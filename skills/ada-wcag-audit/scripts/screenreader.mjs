@@ -17,7 +17,7 @@ const { values: opt, positionals } = parseArgs({
   },
 });
 if (opt.help || !positionals.length) {
-  console.log('Usage: node screenreader.mjs <url|file.html> [...] [--engine simulated|nvda|voiceover|orca] [--out dir] [--limit N]');
+  console.log(`Usage: ${process.env.ADA_WCAG_CLI ? 'ada-wcag-audit sr' : 'node screenreader.mjs'} ` + '<url|file.html> [...] [--engine simulated|nvda|voiceover|orca] [--out dir] [--limit N]');
   process.exit(opt.help ? 0 : 2);
 }
 

@@ -25,7 +25,7 @@ const { values: opt, positionals } = parseArgs({
 });
 
 if (opt.help || positionals.length === 0) {
-  console.log('Usage: node audit.mjs <url|file.html> [...] [--out dir] [--standard 2.2|2.1] [--crawl N]\n' +
+  console.log(`Usage: ${process.env.ADA_WCAG_CLI ? 'ada-wcag-audit scan' : 'node audit.mjs'} <url|file.html>` + ' [...] [--out dir] [--standard 2.2|2.1] [--crawl N]\n' +
     '       [--storage-state file] [--wait-for selector] [--baseline report.json] [--max-tabs N] [--device "iPhone 13"]\n' +
     '       [--no-screenshots] [--screenshots (also with --storage-state)]');
   process.exit(opt.help ? 0 : 2);

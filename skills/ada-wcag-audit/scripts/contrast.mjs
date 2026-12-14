@@ -6,7 +6,7 @@ function parse(hex) {
   let h = String(hex ?? '').replace('#', '');
   if (h.length === 3) h = [...h].map((c) => c + c).join('');
   if (!/^[0-9a-f]{6}$/i.test(h)) {
-    console.error('Usage: node contrast.mjs <foreground hex> <background hex> [target ratio]');
+    console.error(`Usage: ${process.env.ADA_WCAG_CLI ? 'ada-wcag-audit contrast' : 'node contrast.mjs'} ` + '<foreground hex> <background hex> [target ratio]');
     process.exit(2);
   }
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));

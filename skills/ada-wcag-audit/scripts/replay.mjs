@@ -20,7 +20,7 @@ const { values: opt, positionals } = parseArgs({
   },
 });
 if (opt.help || !positionals.length) {
-  console.log('Usage: node replay.mjs <flows.json> [--url other-start] [--baseline report.json] [--out dir] [--test-host host] [--storage-state file] [--screenshots | --no-screenshots]');
+  console.log(`Usage: ${process.env.ADA_WCAG_CLI ? 'ada-wcag-audit replay' : 'node replay.mjs'} ` + '<flows.json> [--url other-start] [--baseline report.json] [--out dir] [--test-host host] [--storage-state file] [--screenshots | --no-screenshots]');
   process.exit(opt.help ? 0 : 2);
 }
 

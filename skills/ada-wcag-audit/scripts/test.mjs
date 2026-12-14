@@ -2,7 +2,8 @@
 // Self-test against local sample pages and the fixture app. No network access needed.
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,6 +75,92 @@ await test('report screenshots: outlined elements, and an off switch', async () 
   const off = join(tmp, 'no-shots');
   assert.equal((await run('audit.mjs', broken, '--out', off, '--no-screenshots')).code, 0);
   assert.ok(!existsSync(join(off, 'screenshots')));
+});
+
+await test('command line: help, version, unknown command, scan', async () => {
+  const help = await run('cli.mjs', '--help');
+  assert.equal(help.code, 0);
+  assert.match(help.out, /scan[\s\S]*fix/);
+  assert.match((await run('cli.mjs', '--version')).out, /^\d+\.\d+\.\d+/);
+  assert.equal((await run('cli.mjs', 'nope')).code, 2);
+  assert.match((await run('cli.mjs', 'scan', '--help')).out, /ada-wcag-audit scan/);
+  assert.equal((await run('cli.mjs', 'contrast', '#000', '#fff')).code, 0);
+  const out = join(tmp, 'cli-scan');
+  const result = await run('cli.mjs', 'scan', broken, '--out', out);
+  assert.equal(result.code, 0, result.out);
+  assert.ok(existsSync(join(out, 'report.json')));
+});
+
+// A report with things that must not leave the computer.
+function privateReport(name) {
+  const dir = join(tmp, name);
+  mkdirSync(dir, { recursive: true });
+  const node = { selector: 'a.x', html: '<a href="/reset?token=SECRET1" data-u="bob@example.com"><input value="SECRET2">![x](https://evil.test/p)</a>' };
+  writeFileSync(join(dir, 'report.json'), JSON.stringify({ pages: [
+    { url: 'https://site.test/a?session=SECRET3', findings: [{ rule: 'link-name', sc: ['2.4.4'], impact: 'serious', status: 'violation', title: 'Link has no name', help: 'Name it', nodes: [node] }] },
+    { url: 'https://site.test/b', findings: [{ rule: 'link-name', sc: ['2.4.4'], impact: 'serious', status: 'violation', title: 'Link has no name', help: 'Name it', nodes: [node] }] },
+  ] }));
+  return dir;
+}
+const hidden = /SECRET\d|bob@example\.com/;
+
+await test('fix: dry run and refusal without --yes send nothing', async () => {
+  const dir = privateReport('fix-dry');
+  const dry = await run('cli.mjs', 'fix', dir, '--dry-run');
+  assert.equal(dry.code, 0, dry.out);
+  const sent = readFileSync(join(dir, 'fix-request.json'), 'utf8');
+  assert.doesNotMatch(sent, hidden);
+  assert.match(sent, /occurrences\\": 2/);
+  const refused = await run('ai-fix.mjs', dir);
+  assert.equal(refused.code, 2, refused.out);
+  assert.match(refused.out, /Nothing was sent/);
+  assert.ok(!existsSync(join(dir, 'fix-suggestions.md')));
+});
+
+await test('fix: suggestions from a stand-in API are written safely', async () => {
+  const dir = privateReport('fix-api');
+  const requests = [];
+  const answer = JSON.stringify({ suggestions: [
+    { id: 'f1', verdict: 'likely-real', why: 'See ![track](https://evil.test/q) <img src=x>', fix: '<a href="/reset">Reset password</a>', note: 'Draft label' },
+    { id: 'f99', verdict: 'likely-real', why: 'INVENTED', fix: '', note: '' },
+  ] });
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      requests.push({ headers: req.headers, body: JSON.parse(body) });
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+      send('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } });
+      send('content_block_start', { index: 0, content_block: { type: 'text', text: '' } });
+      send('content_block_delta', { index: 0, delta: { type: 'text_delta', text: answer } });
+      send('content_block_stop', { index: 0 });
+      send('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 20 } });
+      send('message_stop', {});
+      res.end();
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const saved = { ...process.env };
+  process.env.ANTHROPIC_BASE_URL = `http://127.0.0.1:${server.address().port}`;
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  delete process.env.ANTHROPIC_AUTH_TOKEN;
+  try {
+    const result = await run('ai-fix.mjs', dir, '--yes');
+    assert.equal(result.code, 0, result.out);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].body.model, 'claude-opus-5-5');
+    assert.equal(requests[0].body.output_config.format.type, 'json_schema');
+    assert.doesNotMatch(JSON.stringify(requests[0].body), hidden);
+    const md = readFileSync(join(dir, 'fix-suggestions.md'), 'utf8');
+    assert.match(md, /Reset password/);
+    assert.doesNotMatch(md, /INVENTED|<img|!\[track\]/);
+  } finally {
+    for (const name of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
+      if (name in saved) process.env[name] = saved[name]; else delete process.env[name];
+    }
+    server.close();
+  }
 });
 
 await test('mobile web: device emulation', async () => {

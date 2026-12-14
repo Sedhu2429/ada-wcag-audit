@@ -43,6 +43,41 @@ npm install
 | Android | `adb` and a device or emulator |
 | iOS | Mac with Xcode 15+ |
 
+## Command line
+
+The same scripts as one command, without an agent:
+
+```
+npm install -g github:Sedhu2429/ada-wcag-audit
+ada-wcag-audit scan https://example.com --out a11y-report
+```
+
+| Command | Does |
+|---|---|
+| `scan <url\|file>` | Check pages or HTML files |
+| `flow <command>` | Drive a live session: sign-in, forms, dialogs |
+| `replay <flows.json>` | Rerun recorded flows, for CI |
+| `sr <url>` | Simulated screen reader (needs Node 22+) |
+| `android <command>` | Check an Android screen over `adb` |
+| `contrast <fg> <bg>` | Contrast ratio of two colours |
+| `fix <report-folder>` | Ask Claude to judge findings and suggest fixes |
+
+It needs Edge, Chrome or `npx playwright-core install chromium`. Real NVDA, VoiceOver and Orca are not part of this install.
+
+### AI fix suggestions
+
+```
+ada-wcag-audit fix a11y-report --dry-run
+ada-wcag-audit fix a11y-report
+```
+
+- Writes `fix-suggestions.md`. It never edits your code.
+- Sends each finding's rule, severity, page address without its query string, selector and HTML snippet to Anthropic. Screenshots, cookies and transcripts are not sent. Query strings, `value` attributes, email addresses and long random strings are removed, but **other text in a snippet, including names, is sent**. Check `fix-request.json` from `--dry-run` for signed-in pages.
+- Shows an estimated cost and asks before sending. `--yes` skips the question.
+- Sign in with `ant auth login` or set `ANTHROPIC_API_KEY`. Usage is billed to your Anthropic account, separately from a claude.ai subscription.
+- Uses `claude-opus-5-5` by default; change with `--model`. The 50 most severe findings are sent; change with `--max-findings`.
+- Suggestions come from snippets only. Check each one.
+
 ## Use
 
 Ask Claude Code, for example:

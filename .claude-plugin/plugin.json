@@ -1,6 +1,6 @@
 {
   "name": "ada-wcag-audit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Accessibility testing agent for ADA and WCAG 2.2 AA: page scans, user flows, sign-in, screen reader and mobile checks.",
   "author": { "name": "Sedhu2429" },
   "license": "MIT",

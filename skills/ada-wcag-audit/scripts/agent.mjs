@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Refused, Session } from './lib/session.mjs';
 
+const SELF = process.env.ADA_WCAG_CLI ? 'ada-wcag-audit flow' : 'node agent.mjs';
 const USAGE = `Start (keeps running; run it in the background):
-  node agent.mjs start <url> [--out dir] [--login none|manual|auto] [--login-url path] [--test-host host]
+  ${SELF} start <url> [--out dir] [--login none|manual|auto] [--login-url path] [--test-host host]
                  [--headed] [--device "iPhone 13"] [--standard 2.2|2.1] [--writes allow] [--storage-state file]
                  [--screenshots | --no-screenshots]   default: on, off when signed in
 Then, with the same --out:
@@ -131,7 +132,7 @@ async function serve() {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   mkdirSync(opt.out, { recursive: true });
   writeFileSync(sessionFile, JSON.stringify({ port: server.address().port, token }), { mode: 0o600 });
-  console.log(`Session starting. Drive it with: node agent.mjs <command> --out ${opt.out}`);
+  console.log(`Session starting. Drive it with: ${SELF} <command> --out ${opt.out}`);
   try {
     await session.open();
     console.log('Ready.');

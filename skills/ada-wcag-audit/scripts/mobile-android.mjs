@@ -8,7 +8,7 @@ import { analyseDump, contrastFindings, decodePng, nameOf, parseDump, readingOrd
 import { isRisky } from './lib/guard.mjs';
 import { esc, findingLines } from './lib/report.mjs';
 
-const USAGE = `Usage: node mobile-android.mjs <command> [--out dir] [--serial id]
+const USAGE = `Usage: ${process.env.ADA_WCAG_CLI ? 'ada-wcag-audit android' : 'node mobile-android.mjs'} <command> [--out dir] [--serial id]
   devices                 list connected devices
   scan [--label text]     check the current screen and add it to the report
   list                    controls on the current screen
