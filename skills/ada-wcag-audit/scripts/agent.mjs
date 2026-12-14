@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Refused, Session } from './lib/session.mjs';
+import { reportName } from './lib/report-file.mjs';
 
 const SELF = process.env.ADA_WCAG_CLI ? 'ada-wcag-audit flow' : 'node agent.mjs';
 const USAGE = `Start (keeps running; run it in the background):
@@ -96,9 +97,9 @@ async function serve() {
       return new Promise((r) => setTimeout(() => r({ state: session.state, message: session.message }), 300));
     },
     allow: (b) => { session.guard.allow(b.args[0]); return { allowed: session.guard.allowed.map(String) }; },
-    report: () => { session.report(); return { report: join(opt.out, 'report.md'), recording: join(opt.out, 'flows.json') }; },
-    stop: () => {
-      if (session.state === 'ready') session.report();
+    report: async () => { await session.report(); return { report: join(opt.out, reportName('report')), recording: join(opt.out, 'flows.json') }; },
+    stop: async () => {
+      if (session.state === 'ready') await session.report();
       setTimeout(async () => { await session.close(); rmSync(sessionFile, { force: true }); process.exit(0); }, 100);
       return { stopped: true };
     },

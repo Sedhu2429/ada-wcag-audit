@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { launch, toUrl } from './lib/checks.mjs';
 import { findingLines, esc } from './lib/report.mjs';
 import { readPage, transcriptLines } from './lib/screenreader.mjs';
+import { writeReport } from './lib/report-file.mjs';
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -37,9 +38,9 @@ try {
   writeFileSync(join(opt.out, 'screenreader.json'), JSON.stringify(pages, null, 2));
   const lines = ['# Screen reader report', ''];
   for (const p of pages) lines.push(`## ${esc(p.url)}`, '', ...transcriptLines(p), ...findingLines(p.findings));
-  writeFileSync(join(opt.out, 'screenreader.md'), lines.join('\n') + '\n');
+  const reportFile = await writeReport(opt.out, 'screenreader', lines.join('\n') + '\n');
   console.log(`Engine: ${opt.engine} · pages: ${pages.length} · findings: ${pages.reduce((n, p) => n + p.findings.length, 0)}`);
-  console.log(`Report: ${join(opt.out, 'screenreader.md')}`);
+  console.log(`Report: ${reportFile}`);
 } catch (e) {
   console.error(e.message);
   process.exitCode = 2;

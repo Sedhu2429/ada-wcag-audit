@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { devices, launch, scan, settings, toUrl, UNSAFE_LINK } from './lib/checks.mjs';
 import { compare, markdown } from './lib/report.mjs';
 import { Shots } from './lib/shots.mjs';
+import { writeReport } from './lib/report-file.mjs';
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -77,11 +78,11 @@ if (opt.baseline) report.comparison = compare(JSON.parse(readFileSync(opt.baseli
 
 mkdirSync(opt.out, { recursive: true });
 writeFileSync(join(opt.out, 'report.json'), JSON.stringify(report, null, 2));
-writeFileSync(join(opt.out, 'report.md'), markdown(report));
+const reportFile = await writeReport(opt.out, 'report', markdown(report));
 
 const all = pages.flatMap((p) => p.findings);
 const count = (s) => all.filter((f) => f.status === s).length;
 console.log(`Pages: ${pages.length} (failed: ${pages.filter((p) => p.failed).length}) · violation rules: ${count('violation')} · review items: ${count('review')}`);
 if (report.comparison) console.log(`Fixed: ${report.comparison.fixed.length} · Remaining: ${report.comparison.remaining.length} · New: ${report.comparison.new.length}`);
-console.log(`Report: ${join(opt.out, 'report.md')}`);
+console.log(`Report: ${reportFile}`);
 if (pages.every((p) => p.failed)) process.exit(1);

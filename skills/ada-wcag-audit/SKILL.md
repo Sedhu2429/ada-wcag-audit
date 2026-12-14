@@ -51,7 +51,7 @@ node <skill-dir>/scripts/audit.mjs <url-or-file> [more...] --out a11y-report
 
 Options: `--crawl N`, `--standard 2.1`, `--device "iPhone 13"`, `--storage-state f.json`, `--wait-for <selector>`, `--baseline old/report.json`, `--no-screenshots`. Reports show pictures of failing elements (outlined, saved in `screenshots/`); signed-in runs take none unless `--screenshots` is given, so ask the user first. It runs axe-core plus probes for keyboard focus (including elements that throw focus away), keyboard traps, 320px reflow, text spacing, click-only elements, headings and landmarks, vague link text and dropdowns that act on change. With several pages, start from "Repeated across pages".
 
-The scripts are also one command, `ada-wcag-audit <scan|flow|replay|sr|android|contrast|fix>`, when installed globally. `fix` (`scripts/ai-fix.mjs`) sends findings to Anthropic and bills the user. While following this skill, judge findings and write fixes yourself; run `fix` only if the user asks for it, and never add `--yes` without their agreement.
+The scripts are also one command, `ada-wcag-audit <scan|flow|replay|sr|android|contrast|fix>`, when installed globally; run that way, reports are PDF instead of Markdown. `fix` (`scripts/ai-fix.mjs`) sends findings to Anthropic and bills the user. While following this skill, judge findings and write fixes yourself; run `fix` only if the user asks for it, and never add `--yes` without their agreement.
 
 ## After testing
 

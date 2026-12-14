@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { analyseDump, contrastFindings, decodePng, nameOf, parseDump, readingOrder } from './lib/android.mjs';
 import { isRisky } from './lib/guard.mjs';
 import { esc, findingLines } from './lib/report.mjs';
+import { writeReport } from './lib/report-file.mjs';
 
 const USAGE = `Usage: ${process.env.ADA_WCAG_CLI ? 'ada-wcag-audit android' : 'node mobile-android.mjs'} <command> [--out dir] [--serial id]
   devices                 list connected devices
@@ -65,8 +66,8 @@ function scan() {
   for (const p of report.pages) {
     lines.push(`## ${esc(p.url)}`, '', ...p.errors.map((e) => `> ${esc(e)}\n`), '<details><summary>Likely reading order</summary>', '', ...p.order.map((o) => `1. ${esc(o)}`), '', '</details>', '', ...findingLines(p.findings));
   }
-  writeFileSync(join(opt.out, 'report.md'), lines.join('\n') + '\n');
-  console.log(`${label}: ${findings.length} finding type(s). Report: ${join(opt.out, 'report.md')}`);
+  const reportFile = await writeReport(opt.out, 'report', lines.join('\n') + '\n');
+  console.log(`${label}: ${findings.length} finding type(s). Report: ${reportFile}`);
 }
 
 try {

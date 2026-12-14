@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Session } from './lib/session.mjs';
 import { compare } from './lib/report.mjs';
+import { reportName } from './lib/report-file.mjs';
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
@@ -64,13 +65,13 @@ try {
     }
   }
   if (opt.baseline) {
-    const current = session.report();
+    const current = await session.report();
     session.comparison = compare(JSON.parse(readFileSync(opt.baseline, 'utf8')), current);
   }
-  session.report();
+  await session.report();
   for (const f of failures) console.log(`FAIL ${f}`);
   if (session.comparison) console.log(`Fixed: ${session.comparison.fixed.length} · Remaining: ${session.comparison.remaining.length} · New: ${session.comparison.new.length}`);
-  console.log(`Steps: ${recording.steps.length} · failures: ${failures.length} · report: ${join(opt.out, 'report.md')}`);
+  console.log(`Steps: ${recording.steps.length} · failures: ${failures.length} · report: ${join(opt.out, reportName('report'))}`);
   process.exitCode = failures.length || session.comparison?.new.length ? 1 : 0;
 } catch (e) {
   console.error(e.message);

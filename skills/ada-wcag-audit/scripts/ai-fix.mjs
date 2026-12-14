@@ -5,13 +5,15 @@ import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { SEVERITY } from './lib/report.mjs';
+import { reportName, writeReport } from './lib/report-file.mjs';
 
 const NAME = process.env.ADA_WCAG_CLI ? 'ada-wcag-audit fix' : 'node ai-fix.mjs';
-const USAGE = `Usage: ${NAME} <report-folder|report.json> [--out file.md] [--model id] [--effort low|medium|high]
+const USAGE = `Usage: ${NAME} <report-folder|report.json> [--out file.pdf|file.md] [--model id] [--effort low|medium|high]
        [--max-findings N] [--dry-run] [--yes]
 
 Sends findings (rule, severity, page address, selector, HTML snippet) to Anthropic and writes
-fix-suggestions.md. It shows an estimated cost and asks first; --yes skips the question.
+${reportName('fix-suggestions')}, with screenshots
+from the report if there are any. It shows an estimated cost and asks first; --yes skips the question.
 --dry-run writes what would be sent to fix-request.json and sends nothing.
 Sign in with "ant auth login" or set ANTHROPIC_API_KEY. Usage is billed to your Anthropic account.`;
 
@@ -116,7 +118,7 @@ function collect(report) {
         if (seen.has(key)) { seen.get(key).occurrences++; continue; }
         seen.set(key, {
           rule: f.rule, wcag: f.sc ?? [], severity: f.impact, status: f.status, title: f.title, help: f.help,
-          page: scrub(page.url), selector: scrub(node.selector).slice(0, 300), html: scrub(node.html).slice(0, 600), occurrences: 1,
+          page: scrub(page.url), selector: scrub(node.selector).slice(0, 300), html: scrub(node.html).slice(0, 600), occurrences: 1, screenshot: node.screenshot,
         });
       }
     }
@@ -125,7 +127,7 @@ function collect(report) {
   return [...seen.values()].sort((a, b) => rank(a) - rank(b)).map((item, n) => ({ id: `f${n + 1}`, ...item }));
 }
 
-const prompt = (batch) => `Judge each finding below and suggest a fix.\n\n<findings>\n${JSON.stringify(batch, null, 1).replace(/</g, '\\u003c')}\n</findings>`;
+const prompt = (batch) => `Judge each finding below and suggest a fix.\n\n<findings>\n${JSON.stringify(batch.map(({ screenshot, ...finding }) => finding), null, 1).replace(/</g, '\\u003c')}\n</findings>`;
 
 const { file, report } = load(positionals[0]);
 const folder = dirname(file);
@@ -242,6 +244,7 @@ for (const [verdict, title] of Object.entries(TITLES)) {
     lines.push(`### ${inline(i.title)}`, '',
       `\`${inline(i.rule)}\` · ${inline(i.severity)} · WCAG ${inline(i.wcag.join(', ') || 'unmapped')}${i.occurrences > 1 ? ` · ${i.occurrences} occurrences` : ''}`, '',
       `Page: ${inline(i.page)}. Element: ${inline(i.selector)}`, '', inline(s.why), '');
+    if (/^screenshots\/[\w.-]+\.png$/.test(i.screenshot ?? '')) lines.push(`![Screenshot of the element](${i.screenshot})`, '');
     if (s.fix) lines.push('Current:', '', ...block(i.html), '', 'Suggested:', '', ...block(s.fix), '');
     if (s.note) lines.push(`Check: ${inline(s.note)}`, '');
   }
@@ -249,7 +252,6 @@ for (const [verdict, title] of Object.entries(TITLES)) {
 const missed = items.filter((i) => !answers.has(i.id));
 if (missed.length) lines.push(`## No suggestion (${missed.length})`, '', ...missed.map((i) => `- ${inline(i.title)}: ${inline(i.selector)}`), '');
 
-const out = opt.out ?? join(folder, 'fix-suggestions.md');
-writeFileSync(out, lines.join('\n'));
+const out = await writeReport(folder, 'fix-suggestions', lines.join('\n'), opt.out);
 console.log(`Suggestions: ${out} (${answers.size} of ${items.length}; ${used[0]} input and ${used[1]} output tokens)`);
 if (problems.length || missed.length) process.exitCode = 1;

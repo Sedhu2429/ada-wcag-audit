@@ -10,6 +10,7 @@ import { checkLinks, expect, watch } from './functional.mjs';
 import { flowMarkdown } from './flow-report.mjs';
 import { listen, readPage } from './screenreader.mjs';
 import { Shots } from './shots.mjs';
+import { writeReport } from './report-file.mjs';
 
 export class Refused extends Error {}
 
@@ -414,7 +415,7 @@ export class Session {
     return { pages: found, notVisited: queue.length - found.length, disallowedByRobots: disallowed };
   }
 
-  report() {
+  async report() {
     const { out } = this.options;
     mkdirSync(out, { recursive: true });
     // Scanned states use "flow :: step" as their identity so runs can be compared.
@@ -427,7 +428,7 @@ export class Session {
     const report = { standard: this.options.standard, level: 'AA', date: new Date().toISOString(), target: this.start, device: this.options.device ?? null,
       pages, flows: this.flows, discovered: this.discovered ?? [], blockedRequests: this.guard.blocked, ...(this.comparison ? { comparison: this.comparison } : {}) };
     writeFileSync(join(out, 'report.json'), JSON.stringify(report, null, 2));
-    writeFileSync(join(out, 'report.md'), flowMarkdown(report));
+    await writeReport(out, 'report', flowMarkdown(report));
     writeFileSync(join(out, 'flows.json'), JSON.stringify({ url: this.start, login: this.options.login, loginUrl: this.options.loginUrl, device: this.options.device, standard: this.options.standard, steps: this.recording }, null, 2));
     return report;
   }

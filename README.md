@@ -52,6 +52,8 @@ npm install -g github:Sedhu2429/ada-wcag-audit
 ada-wcag-audit scan https://example.com --out a11y-report
 ```
 
+Reports are PDF files with the screenshots inside (`report.pdf`, `screenreader.pdf`, `fix-suggestions.pdf`), next to `report.json`. Running the `.mjs` scripts directly still writes Markdown.
+
 | Command | Does |
 |---|---|
 | `scan <url\|file>` | Check pages or HTML files |
@@ -62,6 +64,8 @@ ada-wcag-audit scan https://example.com --out a11y-report
 | `contrast <fg> <bg>` | Contrast ratio of two colours |
 | `fix <report-folder>` | Ask Claude to judge findings and suggest fixes |
 
+Run `ada-wcag-audit` on its own for the welcome screen, or with `--help` for the list of commands.
+
 It needs Edge, Chrome or `npx playwright-core install chromium`. Real NVDA, VoiceOver and Orca are not part of this install.
 
 ### AI fix suggestions
@@ -71,7 +75,7 @@ ada-wcag-audit fix a11y-report --dry-run
 ada-wcag-audit fix a11y-report
 ```
 
-- Writes `fix-suggestions.md`. It never edits your code.
+- Writes `fix-suggestions.pdf`, or Markdown with `--out name.md`. It never edits your code.
 - Sends each finding's rule, severity, page address without its query string, selector and HTML snippet to Anthropic. Screenshots, cookies and transcripts are not sent. Query strings, `value` attributes, email addresses and long random strings are removed, but **other text in a snippet, including names, is sent**. Check `fix-request.json` from `--dry-run` for signed-in pages.
 - Shows an estimated cost and asks before sending. `--yes` skips the question.
 - Sign in with `ant auth login` or set `ANTHROPIC_API_KEY`. Usage is billed to your Anthropic account, separately from a claude.ai subscription.

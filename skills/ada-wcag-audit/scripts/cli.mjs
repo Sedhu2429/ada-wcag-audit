@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // One command for all the scripts: ada-wcag-audit <command> ...
 import { readFileSync } from 'node:fs';
+import { welcome } from './lib/welcome.mjs';
 
 const COMMANDS = {
   scan: ['audit.mjs', 'check pages or HTML files'],
@@ -21,13 +22,19 @@ Only test sites and apps you own or have permission to test.`;
 
 const [command, ...args] = process.argv.slice(2);
 
-if (command === '--version' || command === '-v') {
-  let version = 'unknown';
+function version() {
   try {
     const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'));
-    if (pkg.name === 'ada-wcag-audit') version = pkg.version;
+    if (pkg.name === 'ada-wcag-audit') return pkg.version;
   } catch { /* copied skill folder without the root package.json */ }
-  console.log(version);
+  return 'unknown';
+}
+
+if (command === '--version' || command === '-v') {
+  console.log(version());
+} else if (command === undefined) {
+  const color = !process.env.NO_COLOR && (process.stdout.isTTY || !!process.env.FORCE_COLOR);
+  console.log(welcome(version(), { columns: process.stdout.columns ?? 80, color }));
 } else if (Object.hasOwn(COMMANDS, command ?? '')) {
   const script = new URL(COMMANDS[command][0], import.meta.url);
   process.env.ADA_WCAG_CLI = '1';
@@ -35,7 +42,7 @@ if (command === '--version' || command === '-v') {
   await import(script.href);
 } else {
   const help = ['--help', '-h', 'help'].includes(command);
-  if (command && !help) console.error(`Unknown command "${command}".\n`);
+  if (!help) console.error(`Unknown command "${command}".\n`);
   console.log(USAGE);
   process.exitCode = help ? 0 : 2;
 }

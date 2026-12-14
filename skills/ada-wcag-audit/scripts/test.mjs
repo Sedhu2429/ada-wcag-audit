@@ -83,12 +83,20 @@ await test('command line: help, version, unknown command, scan', async () => {
   assert.match(help.out, /scan[\s\S]*fix/);
   assert.match((await run('cli.mjs', '--version')).out, /^\d+\.\d+\.\d+/);
   assert.equal((await run('cli.mjs', 'nope')).code, 2);
+  const bare = await run('cli.mjs');
+  assert.equal(bare.code, 0);
+  assert.match(bare.out, /Welcome to ada-wcag-audit[\s\S]*Quick Start[\s\S]*Standards Covered/);
+  assert.doesNotMatch(bare.out, /\x1b\[/, 'no colour codes when piped');
   assert.match((await run('cli.mjs', 'scan', '--help')).out, /ada-wcag-audit scan/);
   assert.equal((await run('cli.mjs', 'contrast', '#000', '#fff')).code, 0);
   const out = join(tmp, 'cli-scan');
   const result = await run('cli.mjs', 'scan', broken, '--out', out);
   assert.equal(result.code, 0, result.out);
   assert.ok(existsSync(join(out, 'report.json')));
+  assert.ok(!existsSync(join(out, 'report.md')), 'the command writes PDF, not Markdown');
+  const pdf = readFileSync(join(out, 'report.pdf'));
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  assert.match(pdf.toString('latin1'), /\/Subtype\s*\/Image/, 'screenshots are inside the PDF');
 });
 
 // A report with things that must not leave the computer.
@@ -245,7 +253,7 @@ for (const mode of ['broken', 'good']) {
       const crawl = await session.discover({ max: 15 });
       assert.ok(crawl.pages.some((p) => p.template === '/items/:id'));
       assert.ok(!crawl.pages.some((p) => /private|logout/.test(p.url)), 'robots.txt and sign-out links are respected');
-      session.report();
+      await session.report();
       assert.ok(!readFileSync(join(out, 'flows.json'), 'utf8').includes(TEST_PASS), 'no password in the recording');
       assert.equal(session.shots, null, 'signed-in screens are not pictured unless asked');
     } finally { await session.close(); }
@@ -260,7 +268,7 @@ for (const mode of ['broken', 'good']) {
         await session.click(await refOf(session, 'Settings'));
         await session.dialog();
         await session.scan();
-        const report = session.report();
+        const report = await session.report();
         const shot = report.pages.flatMap((p) => p.findings.flatMap((f) => f.nodes)).find((n) => n.screenshot)?.screenshot;
         assert.ok(shot && existsSync(join(dir, shot)), 'screenshot saved');
         assert.ok(readFileSync(join(dir, 'report.md'), 'utf8').includes(`](${shot})`));
